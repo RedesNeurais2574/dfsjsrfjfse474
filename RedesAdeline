@@ -1,0 +1,75 @@
+import pandas as pd
+import numpy as np
+from google.colab import drive
+drive.mount('/content/drive')
+caminho = "/content/drive/MyDrive/Colab Notebooks/Dados3.xlsx"
+
+dados = pd.read_excel(caminho, sheet_name='Treinamento')
+teste = pd.read_excel(caminho, sheet_name='Teste')
+
+X_train = dados.iloc[:, :4].values
+d_train = dados.iloc[:, 4].values
+X_test = teste.iloc[:, :4].values
+
+print(f"Dados carregados: {X_train.shape[0]} padrões de treino | {X_test.shape[0]} de teste\n")
+
+def train_adaline(X, d, eta=0.0025, epsilon=1e-6, max_epochs=50000, seed=None):
+    if seed is not None:
+        np.random.seed(seed)
+    
+    N = X.shape[0]
+    X_aug = np.hstack((X, -np.ones((N, 1))))        # bias x0 = -1
+    w = np.random.uniform(-0.5, 0.5, 5)              # w0(bias), w1, w2, w3, w4
+    w_init = w.copy()
+    epochs = 0
+    prev_mse = float('inf')
+    
+    while epochs < max_epochs:
+        epochs += 1
+        for i in range(N):
+            xi = X_aug[i]
+            yi = np.dot(w, xi)
+            erro = d[i] - yi
+            w += eta * erro * xi
+        
+        y = X_aug @ w
+        mse = np.mean((d - y)**2)
+        
+        if abs(mse - prev_mse) < epsilon:
+            break
+        prev_mse = mse
+    
+    return w_init, w, epochs, mse
+
+resultados = []
+previsoes = []
+
+for k in range(5):
+    seed = 42 + k
+    w_init, w_final, epochs, mse = train_adaline(X_train, d_train, seed=seed)
+    
+    resultados.append({
+        'Treinamento': f"{k+1}ª (t{k+1})",
+        'ω0 init': round(w_init[0], 4), 'ω1 init': round(w_init[1], 4),
+        'ω2 init': round(w_init[2], 4), 'ω3 init': round(w_init[3], 4),
+        'ω4 init': round(w_init[4], 4),
+        'ω0 final': round(w_final[0], 4), 'ω1 final': round(w_final[1], 4),
+        'ω2 final': round(w_final[2], 4), 'ω3 final': round(w_final[3], 4),
+        'ω4 final': round(w_final[4], 4),
+        'Épocas': epochs
+    })
+    
+    X_test_aug = np.hstack((X_test, -np.ones((X_test.shape[0], 1))))
+    y_pred = np.sign(X_test_aug @ w_final)
+    previsoes.append(y_pred)
+
+df_t1 = pd.DataFrame(resultados)
+print(" TABELA 1 - Resultado dos treinamentos")
+print(df_t1.to_string(index=False))
+
+df_t2 = pd.DataFrame(np.array(previsoes).T, columns=[f'y (t{i+1})' for i in range(1,6)])
+df_t2.index = range(1, 16)
+df_t2.index.name = 'Amostra'
+
+print("\n TABELA 2 - Amostras de óleo para a validação da rede")
+print(df_t2.to_string())

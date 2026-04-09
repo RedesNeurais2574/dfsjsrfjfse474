@@ -1,0 +1,75 @@
+import pandas as pd
+import numpy as np
+
+from google.colab import drive
+drive.mount('/content/drive')
+
+dados = pd.read_excel("/content/drive/MyDrive/Colab Notebooks/Dados2.xlsx",  sheet_name='Treinamento')
+
+teste = pd.read_excel("/content/drive/MyDrive/Colab Notebooks/Dados2.xlsx",  sheet_name='Teste')
+
+# Extrair apenas os dados necessários
+train_data = dados[['x1', 'x2', 'x3', 'd']].values.tolist()   # lista de listas
+test_data  = teste[['x1', 'x2', 'x3']].values.tolist()
+
+print(f"Dados de treino carregados: {len(train_data)} amostras")
+print(f"Dados de teste carregados: {len(test_data)} amostras\n")
+
+eta = 0.01
+
+def perceptron_train(train_data, w_init, eta=0.01, max_epochs=10000):
+    w = np.array(w_init, dtype=float)
+    epochs = 0
+    converged = False
+    while not converged and epochs < max_epochs:
+        converged = True
+        for sample in train_data:
+            x = np.array([-1.0] + sample[:3])   # bias x0 = -1
+            d = sample[3]
+            u = np.dot(w, x)
+            y = 1.0 if u >= 0 else -1.0
+            if y != d:
+                w += eta * (d - y) * x
+                converged = False
+        epochs += 1
+    return w, epochs
+
+def classify(w, test_data):
+    results = []
+    for sample in test_data:
+        x = np.array([-1.0] + sample)
+        u = np.dot(w, x)
+        y = 1 if u >= 0 else -1
+        results.append(y)
+    return results
+
+np.random.seed(None)  
+results_train = []
+test_classifications = []
+
+
+for i in range(5):
+    w_init = np.random.uniform(0, 1, 4).tolist()
+    w_final, epochs = perceptron_train(train_data, w_init, eta)
+    test_y = classify(w_final, test_data)
+    
+    results_train.append((w_init, w_final.tolist(), epochs))
+    test_classifications.append(test_y)
+    
+    print(f"Treinamento {i+1} concluído em {epochs} épocas")
+
+print("TABELA 1: Resultado dos treinamentos")
+for idx, (w_init, w_final, ep) in enumerate(results_train, 1):
+    print(f"Treinamento {idx}ª")
+    print(f"  Iniciais → ω0={w_init[0]:.4f}  ω1={w_init[1]:.4f}  ω2={w_init[2]:.4f}  ω3={w_init[3]:.4f}")
+    print(f"  Finais   → ω0={w_final[0]:.4f}  ω1={w_final[1]:.4f}  ω2={w_final[2]:.4f}  ω3={w_final[3]:.4f}")
+    print(f"  Épocas   → {ep}\n")
+
+print("TABELA 2: Amostras de óleo para a validação da rede")
+print("Amostra | y(t1) | y(t2) | y(t3) | y(t4) | y(t5)")
+print("-" * 55)
+for j in range(len(test_data)):
+    linha = f"{j+1:7d} |"
+    for k in range(5):
+        linha += f"   {test_classifications[k][j]:2d}   |"
+    print(linha)
